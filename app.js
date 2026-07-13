@@ -1,5 +1,4 @@
-// --- CONFIGURATION ---
-const DEVELOPER_TON_WALLET = "EQD4_yHwV6Dwt-uV41mX7C9n-s2mN9b0K7G9fL3aV8uW3xYz"; // Replace with your real TON address
+const DEVELOPER_TON_WALLET = "UQBfn2i3oh6FVAWDFRD1EspqW53zLFIouVP_YGKX2l5WcPS1"; // User's real TON address
 const PEBBLES_PER_TON = 50000;
 const SERVER_API_URL = "https://stone-fva7.onrender.com"; // Deployed URL in production (e.g. Render/Vercel)
 
@@ -717,26 +716,60 @@ function generateTONPayment(amount, comment) {
     document.getElementById('donate-step-connect').classList.add('hidden');
     document.getElementById('donate-step-pay').classList.remove('hidden');
     
-    // Random payment reference
-    const ref = comment.replace(/\s+/g, '_').toLowerCase() + "_" + Math.floor(1000 + Math.random() * 9000);
+    // Determine item details from comment
+    let itemType = 'donation';
+    let itemId = null;
+    if (comment.startsWith('buy_')) {
+        const target = comment.substring(4);
+        if (['cyberpunk', 'gold', 'void'].includes(target)) {
+            itemType = 'skin';
+            itemId = target;
+        } else if (['time_dilation', 'autoclicker'].includes(target)) {
+            itemType = 'booster';
+            itemId = target;
+        }
+    }
     
-    // Fill text details
-    document.getElementById('pay-address').innerText = DEVELOPER_TON_WALLET;
+    // Show loading state
+    document.getElementById('pay-address').innerText = "Loading...";
     document.getElementById('pay-amount').innerText = `${amount.toFixed(2)} TON`;
-    document.getElementById('pay-comment').innerText = ref;
-
-    // Generate TON Link: ton://transfer/address?amount=nanotons&text=comment
-    const nanotons = Math.floor(amount * 1000000000);
-    const tonUri = `ton://transfer/${DEVELOPER_TON_WALLET}?amount=${nanotons}&text=${encodeURIComponent(ref)}`;
-    
-    const tonLink = document.getElementById('ton-link');
-    tonLink.href = tonUri;
-    
-    // Generate QR Code inside container
+    document.getElementById('pay-comment').innerText = "Generating...";
     const qrContainer = document.getElementById('qrcode');
-    qrContainer.innerHTML = '';
-    
-    try {
+    qrContainer.innerHTML = 'Generating...';
+
+    // Call server to create a payment request
+    fetch(`${SERVER_API_URL}/api/payments/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            playerId: state.playerId,
+            amount: amount,
+            itemType: itemType,
+            itemId: itemId
+        })
+    })
+    .then(response => {
+        if (!response.ok) throw new Error("Server error");
+        return response.json();
+    })
+    .then(payData => {
+        const ref = payData.comment;
+        const tonAddress = payData.wallet;
+        
+        // Fill text details
+        document.getElementById('pay-address').innerText = tonAddress;
+        document.getElementById('pay-amount').innerText = `${amount.toFixed(2)} TON`;
+        document.getElementById('pay-comment').innerText = ref;
+
+        // Generate TON Link: ton://transfer/address?amount=nanotons&text=comment
+        const nanotons = Math.floor(amount * 1000000000);
+        const tonUri = `ton://transfer/${tonAddress}?amount=${nanotons}&text=${encodeURIComponent(ref)}`;
+        
+        const tonLink = document.getElementById('ton-link');
+        tonLink.href = tonUri;
+        
+        // Generate QR Code inside container
+        qrContainer.innerHTML = '';
         new QRCode(qrContainer, {
             text: tonUri,
             width: 160,
@@ -745,70 +778,66 @@ function generateTONPayment(amount, comment) {
             colorLight: "#ffffff",
             correctLevel: QRCode.CorrectLevel.M
         });
-    } catch (e) {
-        console.error("QR Code generation error:", e);
-        qrContainer.innerText = "[QR Generation Error]";
-    }
 
-    // Connect mock receiver detection
-    // In a real application, you would poll an API checking indexer/blockchain for this transaction comment.
-    // For this simulation, we simulate payment confirmation after 15 seconds if they click the link or QR.
-    let count = 0;
-    const paymentCheckInterval = setInterval(() => {
-        count++;
-        // If modal was closed, cancel check
-        if (document.getElementById('donate-modal').classList.contains('hidden') || activeDonationPreset === null) {
-            clearInterval(paymentCheckInterval);
-            return;
-        }
-
-        // Simulating mock success after 20 seconds, or 50% chance on clicking "Open in Wallet"
-        if (count >= 15) {
-            clearInterval(paymentCheckInterval);
-            confirmTONPurchaseSuccess(amount);
-        }
-    }, 1000);
-
-    activeDonationPreset = {
-        amount: amount,
-        comment: ref,
-        intervalId: paymentCheckInterval
-    };
-    
-    // Listen to open link as a shortcut to success for testing
-    tonLink.onclick = () => {
-        showToast("Opening TON Wallet...");
-        // Fast-track success in 4 seconds for a seamless sandbox test
-        setTimeout(() => {
-            if (activeDonationPreset) {
-                clearInterval(activeDonationPreset.intervalId);
-                confirmTONPurchaseSuccess(amount);
+        // Set up polling interval (every 5 seconds)
+        let pollCount = 0;
+        const paymentCheckInterval = setInterval(async () => {
+            pollCount++;
+            // If modal was closed, cancel check
+            if (document.getElementById('donate-modal').classList.contains('hidden') || activeDonationPreset === null) {
+                clearInterval(paymentCheckInterval);
+                return;
             }
-        }, 4000);
-    };
+
+            // Max poll time: 10 minutes (120 polls)
+            if (pollCount > 120) {
+                clearInterval(paymentCheckInterval);
+                showToast("Payment timeout. Please try again.");
+                closeAllModals();
+                return;
+            }
+
+            try {
+                const statusRes = await fetch(`${SERVER_API_URL}/api/payments/status/${payData.paymentId}`);
+                if (statusRes.ok) {
+                    const statusData = await statusRes.json();
+                    if (statusData.status === 'completed') {
+                        clearInterval(paymentCheckInterval);
+                        confirmTONPurchaseSuccess(statusData);
+                    }
+                }
+            } catch (e) {
+                console.error("Error polling payment status:", e);
+            }
+        }, 5000);
+
+        activeDonationPreset = {
+            paymentId: payData.paymentId,
+            intervalId: paymentCheckInterval
+        };
+        
+        // Also support open wallet link
+        tonLink.onclick = () => {
+            showToast("Opening TON Wallet...");
+        };
+    })
+    .catch(e => {
+        console.error("Payment generation failed:", e);
+        showToast("Error generating payment address");
+        qrContainer.innerText = "[Payment Error]";
+    });
 }
 
-function confirmTONPurchaseSuccess(amount) {
-    if (!activeDonationPreset) return;
-    
-    showToast(`💎 Payment of ${amount} TON successfully detected on blockchain!`);
+function confirmTONPurchaseSuccess(statusData) {
+    showToast(`💎 Payment detected successfully on TON blockchain!`);
     AudioEngine.playSuccess();
     
-    // Process what they bought
-    const comment = activeDonationPreset.comment;
-    if (comment.includes("cyberpunk")) {
-        unlockSkin('cyberpunk');
-    } else if (comment.includes("gold")) {
-        unlockSkin('gold');
-    } else if (comment.includes("void")) {
-        unlockSkin('void');
-    } else if (comment.includes("time_dilation")) {
-        activateBooster('time_dilation', 600000); // 10 mins
-    } else if (comment.includes("autoclicker")) {
-        activateBooster('autoclicker', 600000); // 10 mins
-    } else {
-        // Generic donation gives pebbles proportionate to TON
-        const reward = Math.floor(amount * PEBBLES_PER_TON);
+    if (statusData.itemType === 'skin') {
+        unlockSkin(statusData.itemId);
+    } else if (statusData.itemType === 'booster') {
+        activateBooster(statusData.itemId, 600000); // 10 mins
+    } else if (statusData.itemType === 'donation') {
+        const reward = statusData.pebblesAwarded || 0;
         state.pebbles += reward;
         showToast(`You received ${reward.toLocaleString()} pebbles in appreciation!`);
     }
@@ -954,6 +983,9 @@ function closeAllModals() {
     document.querySelectorAll('.modal-overlay').forEach(modal => {
         modal.classList.add('hidden');
     });
+    if (activeDonationPreset && activeDonationPreset.intervalId) {
+        clearInterval(activeDonationPreset.intervalId);
+    }
     activeDonationPreset = null;
 }
 

@@ -29,7 +29,7 @@ const defaultEntries = [
 ];
 
 // Load Database
-let db = { players: {} };
+let db = { players: {}, payments: {} };
 if (fs.existsSync(DB_FILE)) {
     try {
         db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
@@ -37,6 +37,8 @@ if (fs.existsSync(DB_FILE)) {
         console.error("Error reading database file, starting fresh", e);
     }
 }
+if (!db.players) db.players = {};
+if (!db.payments) db.payments = {};
 
 function saveDb() {
     try {
@@ -123,20 +125,11 @@ app.post('/api/leaderboard', (req, res) => {
     const cleanDesc = (desc || "Stone Keeper").substring(0, 50).trim();
 
     // SERVER-SIDE ANTI-CHEAT
-    // Passive gen = 1/sec, Booster = 2/sec.
-    // AFK check gives +100 pebbles. Checks spawn at min interval of 10s.
-    // Max theoretical pebbles per second = 2 (booster) + 10 (AFK spam) = 12/sec.
-    // We validate if score is physically possible with a generous buffer of 5000 pebbles.
     const maxTheoreticalPebbles = (timeObserved * 15) + 5000;
     
     if (pebbles > maxTheoreticalPebbles) {
         console.warn(`[Anti-Cheat Triggered] Player ${cleanUsername} (${playerId}) submitted ${pebbles} pebbles for ${timeObserved} seconds observed.`);
         return res.status(403).json({ error: "Suspicious activity detected. Score rejected." });
-    }reticalPebbles = (timeObserved * 15) + 5000;
-    
-    if (pebbles > maxTheoreticalPebbles) {
-        console.warn(`[Anti-Cheat Triggered] Player ${cleanUsername} (${playerId}) submitted ${pebbles} pebbles for ${timeObserved} seconds observed.`);
-        return res.status(403).json({ error: "Обнаружена подозрительная активность. Счет отклонен." });
     }
 
     // Update player record
@@ -159,6 +152,127 @@ app.post('/api/leaderboard', (req, res) => {
     saveDb();
 
     res.json({ success: true });
+});
+
+// --- TON BLOCKCHAIN PAYMENT INTEGRATION ---
+const WALLET_ADDRESS = "UQBfn2i3oh6FVAWDFRD1EspqW53zLFIouVP_YGKX2l5WcPS1";
+
+async function checkTonBlockchain(expectedComment, expectedAmount) {
+    try {
+        // Fetch last 25 transactions from Toncenter
+        const url = `https://toncenter.com/api/v2/getTransactions?address=${encodeURIComponent(WALLET_ADDRESS)}&limit=25`;
+        const response = await fetch(url);
+        if (!response.ok) {
+            console.error("Toncenter API returned error status:", response.status);
+            return false;
+        }
+        const data = await response.json();
+        if (!data.ok || !data.result) {
+            return false;
+        }
+
+        for (const tx of data.result) {
+            const in_msg = tx.in_msg;
+            if (!in_msg) continue;
+
+            // 1. Check value (nanotons)
+            const nanotonValue = parseFloat(in_msg.value);
+            const expectedNanotons = expectedAmount * 1000000000;
+            // Allow within 0.01 TON difference (rounding tolerance)
+            const valueMatch = Math.abs(nanotonValue - expectedNanotons) < 10000000;
+
+            if (!valueMatch) continue;
+
+            // 2. Decode & check text message comment
+            let comment = "";
+            if (in_msg.message) {
+                comment = in_msg.message;
+            } else if (in_msg.msg_data && in_msg.msg_data.text) {
+                try {
+                    // Toncenter msg_data.text is base64 encoded for security/format
+                    comment = Buffer.from(in_msg.msg_data.text, 'base64').toString('utf8');
+                } catch (e) {
+                    comment = in_msg.msg_data.text;
+                }
+            }
+
+            if (comment.trim() === expectedComment.trim()) {
+                console.log(`[TON Payment Confirmed] Found matching tx. Comment: "${comment}", Amount: ${expectedAmount} TON`);
+                return true;
+            }
+        }
+    } catch (e) {
+        console.error("Error verifying TON payment on-chain:", e);
+    }
+    return false;
+}
+
+// 1. POST Create Payment Request
+app.post('/api/payments/create', (req, res) => {
+    const { playerId, amount, itemType, itemId } = req.body;
+    if (!playerId || !amount || !itemType) {
+        return res.status(400).json({ error: "Missing required parameters" });
+    }
+
+    // Generate unique payment ID and comment code
+    const paymentId = 'pay_' + Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 10);
+    const comment = 'stone_' + Math.random().toString(36).substring(2, 8); // e.g. stone_3f8da2
+
+    db.payments[paymentId] = {
+        paymentId,
+        playerId,
+        amount: parseFloat(amount),
+        comment,
+        itemType,
+        itemId,
+        status: 'pending',
+        createdAt: new Date().toISOString()
+    };
+    saveDb();
+
+    res.json({
+        success: true,
+        paymentId,
+        comment,
+        wallet: WALLET_ADDRESS,
+        amount
+    });
+});
+
+// 2. GET Payment Status / Verify Payment
+app.get('/api/payments/status/:paymentId', async (req, res) => {
+    const { paymentId } = req.params;
+    const payment = db.payments[paymentId];
+
+    if (!payment) {
+        return res.status(404).json({ error: "Payment request not found" });
+    }
+
+    if (payment.status === 'completed') {
+        return res.json({
+            status: 'completed',
+            itemType: payment.itemType,
+            itemId: payment.itemId,
+            pebblesAwarded: Math.floor(payment.amount * 50000)
+        });
+    }
+
+    // Check TON blockchain
+    const isPaid = await checkTonBlockchain(payment.comment, payment.amount);
+    if (isPaid) {
+        payment.status = 'completed';
+        payment.completedAt = new Date().toISOString();
+        saveDb();
+
+        return res.json({
+            status: 'completed',
+            itemType: payment.itemType,
+            itemId: payment.itemId,
+            pebblesAwarded: Math.floor(payment.amount * 50000)
+        });
+    }
+
+    res.json({ status: 'pending' });
 });
 
 app.listen(PORT, () => {

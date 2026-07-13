@@ -1,5 +1,4 @@
-// --- CONFIGURATION ---
-const DEVELOPER_TON_WALLET = "EQD4_yHwV6Dwt-uV41mX7C9n-s2mN9b0K7G9fL3aV8uW3xYz";
+const DEVELOPER_TON_WALLET = "UQBfn2i3oh6FVAWDFRD1EspqW53zLFIouVP_YGKX2l5WcPS1";
 const PEBBLES_PER_TON = 50000;
 const SERVER_API_URL = "https://stone-fva7.onrender.com";
 
