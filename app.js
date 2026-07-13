@@ -1,7 +1,7 @@
 // --- CONFIGURATION ---
 const DEVELOPER_TON_WALLET = "EQD4_yHwV6Dwt-uV41mX7C9n-s2mN9b0K7G9fL3aV8uW3xYz"; // Replace with your real TON address
 const PEBBLES_PER_TON = 50000;
-const SERVER_API_URL = "http://localhost:3000"; // Deployed URL in production (e.g. Render/Vercel)
+const SERVER_API_URL = "https://stone-fva7.onrender.com"; // Deployed URL in production (e.g. Render/Vercel)
 
 // --- STATE MANAGEMENT ---
 let state = {
@@ -613,8 +613,8 @@ function wakeUp() {
     // Restore default AFK warning markup
     document.getElementById('afk-warning').innerHTML = `
         <div class="afk-alert-box">
-            <span class="afk-title">ВНИМАНИЕ! ПРОВЕРКА AFK</span>
-            <p class="afk-subtitle">Нажми на светящуюся руну на камне!</p>
+            <span class="afk-title">ATTENTION! AFK CHECK</span>
+            <p class="afk-subtitle">Click the glowing rune on the stone!</p>
             <div class="progress-bar-container">
                 <div id="afk-progress" class="progress-bar-fill"></div>
             </div>
@@ -624,9 +624,9 @@ function wakeUp() {
     
     const statusDot = document.getElementById('status-pulse');
     statusDot.className = 'status-dot pulsing-green';
-    document.getElementById('status-text').innerText = "Идет созерцание камня...";
+    document.getElementById('status-text').innerText = "Contemplating the stone...";
     
-    showToast("Вы проснулись!");
+    showToast("You woke up!");
     AudioEngine.playSuccess();
     
     scheduleNextAFKCheck();
@@ -655,7 +655,7 @@ function initDonateFlow() {
                 walletBtn.disabled = false;
                 walletBtn.classList.add('connected');
                 walletText.innerText = "EQD4_yH...uW3xYz";
-                showToast("TON Кошелек подключен!");
+                showToast("TON Wallet connected!");
                 AudioEngine.playSuccess();
                 saveGame();
             }, 1200);
@@ -665,7 +665,7 @@ function initDonateFlow() {
             state.walletAddress = null;
             walletBtn.classList.remove('connected');
             walletText.innerText = "Connect TON";
-            showToast("Кошелек отключен");
+            showToast("Wallet disconnected");
             AudioEngine.playClick();
             saveGame();
         }
@@ -681,14 +681,14 @@ function initDonateFlow() {
 
     // Mock Telegram Stars donation
     starsDonBtn.addEventListener('click', () => {
-        showToast("Покупка 50 Stars...");
+        showToast("Purchasing 50 Stars...");
         AudioEngine.playClick();
         
         setTimeout(() => {
             // Show fake native transaction window
-            const conf = confirm("Подтвердить оплату 50 Telegram Stars за набор 'Премиум Хранитель'?");
+            const conf = confirm("Confirm payment of 50 Telegram Stars for the 'Premium Keeper' pack?");
             if (conf) {
-                showToast("Донат Stars успешно получен! Усиление активировано.");
+                showToast("Stars donation received! Boost activated.");
                 // Award premium pack
                 state.pebbles += 1500000;
                 // Add Cyberpunk and Gold skin
@@ -747,7 +747,7 @@ function generateTONPayment(amount, comment) {
         });
     } catch (e) {
         console.error("QR Code generation error:", e);
-        qrContainer.innerText = "[Ошибка генерации QR]";
+        qrContainer.innerText = "[QR Generation Error]";
     }
 
     // Connect mock receiver detection
@@ -777,7 +777,7 @@ function generateTONPayment(amount, comment) {
     
     // Listen to open link as a shortcut to success for testing
     tonLink.onclick = () => {
-        showToast("Открытие TON-кошелька...");
+        showToast("Opening TON Wallet...");
         // Fast-track success in 4 seconds for a seamless sandbox test
         setTimeout(() => {
             if (activeDonationPreset) {
@@ -791,7 +791,7 @@ function generateTONPayment(amount, comment) {
 function confirmTONPurchaseSuccess(amount) {
     if (!activeDonationPreset) return;
     
-    showToast(`💎 Платеж ${amount} TON успешно обнаружен на блокчейне!`);
+    showToast(`💎 Payment of ${amount} TON successfully detected on blockchain!`);
     AudioEngine.playSuccess();
     
     // Process what they bought
@@ -810,7 +810,7 @@ function confirmTONPurchaseSuccess(amount) {
         // Generic donation gives pebbles proportionate to TON
         const reward = Math.floor(amount * PEBBLES_PER_TON);
         state.pebbles += reward;
-        showToast(`Вы получили ${reward.toLocaleString()} камней в благодарность!`);
+        showToast(`You received ${reward.toLocaleString()} pebbles in appreciation!`);
     }
 
     saveGame();
@@ -826,7 +826,7 @@ function unlockSkin(skinId) {
     document.getElementById('stone-element').className = `stone ${skinId}`;
     saveGame();
     updateShopUI();
-    showToast(`Облик '${skinId}' успешно экипирован!`);
+    showToast(`Skin '${skinId}' equipped successfully!`);
 }
 
 function activateBooster(boosterId, durationMs) {
@@ -849,16 +849,16 @@ function updateShopUI() {
         const ton = parseFloat(btn.dataset.ton);
         
         if (state.activeSkin === skin) {
-            btn.innerText = "Экипирован";
+            btn.innerText = "Equipped";
             btn.className = "btn buy-skin-btn equipped";
             btn.disabled = true;
         } else if (state.purchasedSkins.includes(skin)) {
-            btn.innerText = "Экипировать";
+            btn.innerText = "Equip";
             btn.className = "btn btn-primary buy-skin-btn";
             btn.disabled = false;
         } else {
             // Needs purchase
-            btn.innerText = `${price.toLocaleString()} камней или ${ton} TON`;
+            btn.innerText = `${price.toLocaleString()} pebbles or ${ton} TON`;
             btn.disabled = false;
         }
     });
@@ -894,7 +894,7 @@ function initShopFlow() {
                 saveGame();
                 updateShopUI();
                 AudioEngine.playClick();
-                showToast("Камень преобразился.");
+                showToast("The stone has transformed.");
             } else {
                 // Prompt purchase options
                 if (state.pebbles >= price) {
@@ -905,11 +905,11 @@ function initShopFlow() {
                     saveGame();
                     updateShopUI();
                     AudioEngine.playPurchase();
-                    showToast("Облик успешно приобретен!");
+                    showToast("Skin purchased successfully!");
                 } else {
                     // Offer TON pay
                     AudioEngine.playClick();
-                    const conf = confirm(`Недостаточно камней! Хотите купить этот облик моментально за ${ton} TON?`);
+                    const conf = confirm(`Not enough pebbles! Would you like to buy this skin instantly for ${ton} TON?`);
                     if (conf) {
                         closeAllModals();
                         // Open donate modal preset
@@ -935,10 +935,10 @@ function initShopFlow() {
                 saveGame();
                 updateBoostersUI();
                 AudioEngine.playPurchase();
-                showToast("Усиление активировано на 10 минут!");
+                showToast("Boost activated for 10 minutes!");
             } else {
                 AudioEngine.playClick();
-                const conf = confirm(`Недостаточно камней! Хотите купить это усиление за ${ton} TON?`);
+                const conf = confirm(`Not enough pebbles! Would you like to buy this boost for ${ton} TON?`);
                 if (conf) {
                     closeAllModals();
                     document.getElementById('donate-modal').classList.remove('hidden');
@@ -961,7 +961,7 @@ function initModalHandlers() {
     const modalButtons = [
         { btn: 'leaderboard-btn', modal: 'leaderboard-modal', onOpen: async () => {
             const nameInput = document.getElementById('username-input');
-            if (nameInput) nameInput.value = state.username || "Аноним";
+            if (nameInput) nameInput.value = state.username || "Anonymous";
             await fetchLeaderboardData();
             updateLeaderboardUI();
         }},
@@ -1028,7 +1028,7 @@ function initModalHandlers() {
             if (newName) {
                 state.username = newName;
                 await saveGame();
-                showToast("Никнейм изменен!");
+                showToast("Nickname updated!");
                 AudioEngine.playSuccess();
                 await fetchLeaderboardData();
                 updateLeaderboardUI();
