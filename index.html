@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Stone Simulator | Observe the Stone</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Background glow elements -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <!-- Main Game Container -->
+    <div class="game-container">
+        <!-- Top HUD -->
+        <header class="hud-header">
+            <div class="logo-area">
+                <span class="game-subtitle font-mono">PROJECT: OBSERVE</span>
+                <h1 class="game-title">THE STONE</h1>
+            </div>
+            <button id="wallet-btn" class="btn btn-glass btn-wallet">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14v2"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M16 12a2 2 0 0 0 0 4h5v-4z"/></svg>
+                <span id="wallet-btn-text">Connect TON</span>
+            </button>
+        </header>
+
+        <!-- Stats Grid -->
+        <section class="stats-grid">
+            <div class="stat-card glass-panel">
+                <span class="stat-label">Pebbles Collected</span>
+                <span id="pebble-count" class="stat-value font-mono">0</span>
+                <span class="stat-sub">+<span id="pebbles-per-sec">1</span>/sec</span>
+            </div>
+            <div class="stat-card glass-panel">
+                <span class="stat-label">Contemplation Time</span>
+                <span id="time-observed" class="stat-value font-mono">00:00:00</span>
+                <span id="speed-multiplier" class="stat-badge badge-cyan">Speed: 1.0x</span>
+            </div>
+        </section>
+
+        <!-- Main Observation Area -->
+        <main class="observation-area">
+            <!-- AFK Overlay / Warning -->
+            <div id="afk-warning" class="afk-warning hidden">
+                <div class="afk-alert-box">
+                    <span class="afk-title">ATTENTION! AFK CHECK</span>
+                    <p class="afk-subtitle">Click the glowing rune on the stone!</p>
+                    <div class="progress-bar-container">
+                        <div id="afk-progress" class="progress-bar-fill"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active click numbers container -->
+            <div id="click-effects-container" class="click-effects-layer"></div>
+
+            <!-- Interactive Stone Element -->
+            <div class="stone-wrapper">
+                <div id="stone-element" class="stone granite">
+                    <div class="stone-texture"></div>
+                    <div class="stone-shadow"></div>
+                    <!-- Glow effect for skins -->
+                    <div class="stone-glow"></div>
+                    <!-- AFK Rune Target (Hotspot) -->
+                    <div id="afk-rune" class="afk-rune hidden">
+                        <svg viewBox="0 0 100 100" class="rune-svg">
+                            <polygon points="50,15 90,85 10,85" stroke="var(--cyan-glow)" stroke-width="6" fill="none"/>
+                            <polygon points="50,30 80,80 20,80" stroke="var(--cyan-glow)" stroke-width="3" fill="none"/>
+                            <circle cx="50" cy="55" r="10" fill="var(--cyan-glow)"/>
+                        </svg>
+                    </div>
+                </div>
+                <!-- Aura and shadow behind stone -->
+                <div class="stone-aura"></div>
+            </div>
+
+            <!-- Observer Status Indicator -->
+            <div class="status-panel glass-panel">
+                <div id="status-pulse" class="status-dot pulsing-green"></div>
+                <span id="status-text">Contemplating the stone...</span>
+            </div>
+        </main>
+
+        <!-- Bottom Controls -->
+        <footer class="footer-controls">
+            <button id="leaderboard-btn" class="btn btn-nav glass-panel">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.45 1-1 1H4v2h16v-2h-5c-.55 0-1-.45-1-1v-2.34"/><path d="M12 2a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4Z"/></svg>
+                <span>Order</span>
+            </button>
+            <button id="shop-btn" class="btn btn-nav glass-panel">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                <span>Shop</span>
+            </button>
+            <button id="donate-btn" class="btn btn-nav glass-panel highlight-btn">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l3 13"/><path d="M13 3l3 9-3 10"/><path d="M2 9h20"/></svg>
+                <span>Donate</span>
+            </button>
+            <button id="sound-btn" class="btn btn-nav glass-panel">
+                <svg id="sound-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                <span id="sound-text">Sound: On</span>
+            </button>
+        </footer>
+    </div>
+
+    <!-- MODAL: LEADERBOARD -->
+    <div id="leaderboard-modal" class="modal-overlay hidden">
+        <div class="modal-content glass-panel animated-slide-up">
+            <header class="modal-header">
+                <h2>🏆 Order of Stone Keepers</h2>
+                <button class="close-btn">&times;</button>
+            </header>
+            <div class="modal-body">
+                <p class="modal-intro">The most dedicated stone contemplators in the universe. Sisyphus endlessly rolls his boulder to increase his score!</p>
+                
+                <div class="username-box glass-panel" style="margin-bottom: 15px; padding: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <span style="font-size: 0.9rem; opacity: 0.8; white-space: nowrap;">Your name in the Order:</span>
+                    <input type="text" id="username-input" class="glass-input" value="Anonymous" style="flex: 1; padding: 6px 10px; border-radius: 6px; font-size: 0.9rem; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.3); color: #fff;" maxlength="20">
+                    <button id="save-username-btn" class="btn btn-cyan" style="padding: 6px 12px; font-size: 0.85rem; border-radius: 6px; white-space: nowrap;">Ok</button>
+                </div>
+
+                <div class="shop-tabs" style="margin-bottom: 15px;">
+                    <button class="tab-btn active" id="leaderboard-tab-pebbles" data-leaderboard-tab="pebbles">By Pebbles</button>
+                    <button class="tab-btn" id="leaderboard-tab-time" data-leaderboard-tab="time">By Time</button>
+                </div>
+
+                <div class="leaderboard-list" id="leaderboard-entries">
+                    <!-- Dynamic Leaderboard Entries will go here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: SHOP -->
+    <div id="shop-modal" class="modal-overlay hidden">
+        <div class="modal-content glass-panel animated-slide-up">
+            <header class="modal-header">
+                <h2>🛒 Cosmic Stone Shop</h2>
+                <button class="close-btn">&times;</button>
+            </header>
+            <div class="modal-body">
+                <div class="shop-tabs">
+                    <button class="tab-btn active" data-tab="skins">Skins</button>
+                    <button class="tab-btn" data-tab="boosters">Boosts</button>
+                </div>
+
+                <!-- tab: SKINS -->
+                <div id="tab-skins" class="tab-content active">
+                    <div class="shop-grid">
+                        <!-- Skin item 1 -->
+                        <div class="shop-item glass-panel" data-skin="granite">
+                            <div class="shop-item-preview skin-preview-granite"></div>
+                            <h3>Grey Granite</h3>
+                            <p>Classic, eternal stone. Reliable as the earth itself.</p>
+                            <button class="btn btn-primary buy-skin-btn" data-skin="granite" data-price="0">Equip</button>
+                        </div>
+                        <!-- Skin item 2 -->
+                        <div class="shop-item glass-panel" data-skin="cyberpunk">
+                            <div class="shop-item-preview skin-preview-cyberpunk"></div>
+                            <h3>Cyber Neon</h3>
+                            <p>A stone infused with 2077 aesthetics. Pulsates with violet light.</p>
+                            <button class="btn btn-cyan buy-skin-btn" data-skin="cyberpunk" data-price="100000" data-ton="5">100,000 pebbles or 5 TON</button>
+                        </div>
+                        <!-- Skin item 3 -->
+                        <div class="shop-item glass-panel" data-skin="gold">
+                            <div class="shop-item-preview skin-preview-gold"></div>
+                            <h3>Pure Gold</h3>
+                            <p>For true connoisseurs. Shines with gold luster and attracts wealth.</p>
+                            <button class="btn btn-yellow buy-skin-btn" data-skin="gold" data-price="500000" data-ton="15">500,000 pebbles or 15 TON</button>
+                        </div>
+                        <!-- Skin item 4 -->
+                        <div class="shop-item glass-panel" data-skin="void">
+                            <div class="shop-item-preview skin-preview-void"></div>
+                            <h3>Dark Void</h3>
+                            <p>A black hole in the shape of a boulder. Absorbs light and time.</p>
+                            <button class="btn btn-pink buy-skin-btn" data-skin="void" data-price="1500000" data-ton="30">1,500,000 pebbles or 30 TON</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- tab: BOOSTERS -->
+                <div id="tab-boosters" class="tab-content">
+                    <div class="shop-grid">
+                        <!-- Booster: Time Dilation -->
+                        <div class="shop-item glass-panel">
+                            <div class="shop-item-icon">⚡</div>
+                            <h3>Time Dilation</h3>
+                            <p>Warps space-time around the stone. Doubles pebble collection speed.</p>
+                            <span class="active-booster-status" id="speed-booster-timer">Inactive</span>
+                            <button class="btn btn-primary buy-booster-btn" data-booster="time_dilation" data-price="50000" data-ton="2">50,000 pebbles or 2 TON</button>
+                        </div>
+                        <!-- Booster: Auto-Clicker -->
+                        <div class="shop-item glass-panel">
+                            <div class="shop-item-icon">🛡️</div>
+                            <h3>Autoclicker (AFK Shield)</h3>
+                            <p>An ancient rune of automation. Bypasses activity checks automatically for 10 minutes.</p>
+                            <span class="active-booster-status" id="autoclicker-timer">Inactive</span>
+                            <button class="btn btn-cyan buy-booster-btn" data-booster="autoclicker" data-price="30000" data-ton="1">30,000 pebbles or 1 TON</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: DONATE / CRYPTO PAYMENT -->
+    <div id="donate-modal" class="modal-overlay hidden">
+        <div class="modal-content glass-panel animated-slide-up donate-modal-content">
+            <header class="modal-header">
+                <h2>💎 Support the Developer</h2>
+                <button class="close-btn">&times;</button>
+            </header>
+            <div class="modal-body donate-flow">
+                <!-- Step 1: Wallet connection simulation -->
+                <div id="donate-step-connect" class="donate-step">
+                    <p class="donate-desc">Help our stone grow faster! Supporting us unlocks premium boosts and keeps the project running.</p>
+                    <div class="donate-stats-row">
+                        <div class="donate-stat-box">
+                            <span class="d-label">Exchange rate</span>
+                            <span class="d-val font-mono">1 TON = 20,000 pebbles</span>
+                        </div>
+                        <div class="donate-stat-box">
+                            <span class="d-label">Donate Bonus</span>
+                            <span class="d-val text-green">+200% Speed</span>
+                        </div>
+                    </div>
+                    
+                    <div class="donate-input-wrapper">
+                        <label for="donate-amount">Donation Amount (TON):</label>
+                        <div class="input-with-button">
+                            <input type="number" id="donate-amount" value="1" min="0.1" step="0.1" class="glass-input font-mono">
+                            <span class="input-addon">TON</span>
+                        </div>
+                    </div>
+
+                    <button id="confirm-donation-btn" class="btn btn-yellow btn-full">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        Donate via TON
+                    </button>
+                    
+                    <div class="alternative-payment">
+                        <span>Or support via Telegram Stars</span>
+                        <button id="stars-donation-btn" class="btn btn-glass btn-stars btn-full">
+                            <span class="star-icon">⭐</span> Donate 50 Stars
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Payment Processing (QR-Code) -->
+                <div id="donate-step-pay" class="donate-step hidden">
+                    <p class="donate-pay-desc">Scan the QR code with your TON wallet (Tonkeeper, Telegram Wallet, etc.) or tap the button below:</p>
+                    
+                    <div class="qr-container">
+                        <!-- QR Code generated here -->
+                        <div id="qrcode" class="qrcode-box"></div>
+                    </div>
+                    
+                    <div class="payment-details glass-panel font-mono">
+                        <div class="p-detail"><span class="p-lbl">To:</span> <span id="pay-address" class="p-val truncate">EQD...3fg</span></div>
+                        <div class="p-detail"><span class="p-lbl">Amount:</span> <span id="pay-amount" class="p-val">1.00 TON</span></div>
+                        <div class="p-detail"><span class="p-lbl">Comment:</span> <span id="pay-comment" class="p-val">rock_don_12345</span></div>
+                    </div>
+
+                    <a id="ton-link" href="#" class="btn btn-cyan btn-full text-center">Open in Wallet</a>
+                    <button id="back-to-donate-btn" class="btn btn-glass btn-full">Back</button>
+                    
+                    <div class="payment-disclaimer">
+                        <p class="text-orange">⚠️ This is a functional payment demonstration. Real TON sent to this address will be received by the developer!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast hidden">
+        <span id="toast-message">The stone is watching you...</span>
+    </div>
+
+    <!-- Include QR code library -->
+    <script src="qrcode.min.js"></script>
+    <!-- Include main script -->
+    <script src="app.js"></script>
+</body>
+</html>
